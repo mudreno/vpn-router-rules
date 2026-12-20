@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+  <h1>Через VPN</h1>
+
+  <div id="status" class="status"></div>
+  <div id="covered" class="covered" hidden></div>
+
+  <section id="site-block" hidden>
+    <h2>Этот сайт</h2>
+    <ul id="site" class="hosts"></ul>
+  </section>
+
+  <section id="geo-block" hidden>
+    <h2>Готовые списки GeoSite</h2>
+    <p class="hint" id="geo-hint"></p>
+    <ul id="geo" class="hosts"></ul>
+    <details id="geo-broad-block" hidden>
+      <summary>Широкие списки (<span id="geo-broad-count"></span>) — захватят много чужого</summary>
+      <ul id="geo-broad" class="hosts"></ul>
+    </details>
+  </section>
+
+  <section id="cdn-block" hidden>
+    <h2>Загружено страницей <span class="muted" id="cdn-count"></span></h2>
+    <p class="hint">Красным — хосты, запросы к которым упали: обычно их и блокируют.</p>
+    <ul id="cdn" class="hosts"></ul>
+  </section>
+
+  <button id="add" class="primary" disabled>Добавить выбранные</button>
+
+  <details id="list-block">
+    <summary>Список на роутере (<span id="count">…</span>)</summary>
+    <ul id="list" class="saved"></ul>
+  </details>
+
+  <footer><a href="#" id="open-options">Настройки</a></footer>
+
+  <script src="lib/router.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

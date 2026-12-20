@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>VPN Router Rules — настройки</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="options">
+  <h1>Настройки подключения к роутеру</h1>
+
+  <fieldset>
+    <legend>Роутер (OpenWrt, rpcd)</legend>
+    <label>Адрес <input id="routerUrl" placeholder="https://192.168.1.1"></label>
+    <label>Пользователь <input id="username" autocomplete="off"></label>
+    <label>Пароль <input id="password" type="password" autocomplete="off"></label>
+    <label>Файл списка доменов на роутере <input id="listPath"></label>
+    <label>Файл списка категорий GeoSite <input id="geoPath"></label>
+    <p class="hint">Пользователь browser-vpn может только читать и писать эти два файла и искать домены в GeoSite.
+      Пароль хранится локально в этом браузере.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>API Mihomo (необязательно)</legend>
+    <label>Адрес <input id="mihomoUrl" placeholder="http://192.168.1.1:9090"></label>
+    <label>Секрет <input id="mihomoSecret" type="password" autocomplete="off"></label>
+    <p class="hint">Нужен только чтобы во всплывающем окне показывать, идёт ли хост сейчас напрямую или через VPN.</p>
+  </fieldset>
+
+  <div class="row">
+    <button id="save" class="primary">Сохранить</button>
+    <button id="test">Проверить подключение</button>
+  </div>
+  <div id="status" class="status"></div>
+
+  <script src="lib/router.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

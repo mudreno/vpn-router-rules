@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "VPN Router Rules",
+  "version": "2.3.2",
+  "description": "Добавляет домены открытого сайта и его CDN в список nikki (Mihomo) на роутере OpenWrt, который идёт через VPN.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Отправить сайт через VPN",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "scripts": [
+      "lib/router.js",
+      "lib/icon.js",
+      "background.js"
+    ]
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "activeTab",
+    "alarms",
+    "storage",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "vpn-router-rules@local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

@@ -18,11 +18,16 @@ def files(a):
 for a in apps:
     target = out / f'vpn-router-rules-{a}-{v}.zip'
     with ZipFile(target, 'w', ZIP_DEFLATED) as z:
+        for legal in ('LICENSE', 'NOTICE'):
+            z.write(root / legal, legal)
         for p, name in files(a):
             z.write(p, name)
     if a == 'firefox':
         firefox = target
 with ZipFile(out / f'{base}-kit.zip', 'w', ZIP_DEFLATED) as z:
+    for legal in ('LICENSE', 'NOTICE'):
+        z.write(root / legal, f'{base}/{legal}')
+        z.write(root / legal, f'{base}/chrome/{legal}')
     z.write(root / 'ИНСТРУКЦИЯ.md', f'{base}/ИНСТРУКЦИЯ.md')
     z.write(firefox, f'{base}/firefox/{firefox.name}')
     for a in ('chrome', 'router'):

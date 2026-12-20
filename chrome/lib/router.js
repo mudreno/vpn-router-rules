@@ -7,16 +7,41 @@ const DEFAULTS = {
   password: "",
   listPath: "/etc/nikki/run/providers/rule/browser-vpn.txt",
   geoPath: "/etc/nikki/run/providers/rule/browser-vpn-geo.txt", // строки GEOSITE,<категория>
-  mihomoUrl: "http://192.168.1.1:9090",
+  mihomoUrl: "",
   mihomoSecret: "", // необязательно: только чтобы показывать, куда сейчас идёт каждый хост
 };
 
 async function loadSettings() {
-  return { ...DEFAULTS, ...(await api.storage.local.get(DEFAULTS)) };
+  const s = await api.storage.local.get({ ...DEFAULTS, allowHttp: false, remember: null });
+  // До 2.4 настройки сохранялись на диске. Не скрываем этот факт при обновлении.
+  if (s.remember === null) s.remember = !!(s.password || s.mihomoSecret);
+  if (!s.remember) {
+    const { credentials: c } = await api.storage.session.get('credentials');
+    s.password = c?.routerUrl === s.routerUrl ? c.password : '';
+    s.mihomoSecret = c?.mihomoUrl === s.mihomoUrl ? c.mihomoSecret : '';
+  }
+  return s;
 }
 
 async function saveSettings(s) {
-  await api.storage.local.set(s);
+  const { password, mihomoSecret, ...config } = s;
+  if (s.remember) {
+    await api.storage.local.set(s);
+    await api.storage.session.remove('credentials');
+  } else {
+    await api.storage.local.remove(['password', 'mihomoSecret']);
+    await api.storage.local.set(config);
+    await api.storage.session.set({ credentials: { password, mihomoSecret, routerUrl: s.routerUrl, mihomoUrl: s.mihomoUrl } });
+  }
+}
+
+function checkEndpoint(value, allowHttp) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error('Проверьте адрес сервиса'); }
+  if (url.username || url.password || url.search || url.hash ||
+      !(url.protocol === 'https:' || (url.protocol === 'http:' && allowHttp === true))) {
+    throw new Error('Укажите HTTPS без логина, пароля и параметров. HTTP требует отдельного разрешения.');
+  }
 }
 
 function originPattern(url) {
@@ -40,13 +65,14 @@ class Router {
   }
 
   async rpc(obj, method, args) {
+    checkEndpoint(this.base, this.s.allowHttp);
     let res;
     try {
       res = await fetch(`${this.base}/ubus`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: this.reqId++, method: "call", params: [this.sid, obj, method, args] }),
-        signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS),
+        redirect: "error", credentials: "omit", signal: AbortSignal.timeout(ROUTER_TIMEOUT_MS),
       });
     } catch (e) {
       if (e.name === "TimeoutError") {
@@ -96,12 +122,13 @@ class Router {
 // Бросает RouterError с понятной причиной, если маршруты узнать нельзя.
 async function mihomoRoutes(s) {
   if (!s.mihomoSecret) throw new RouterError("не задан секрет API Mihomo");
+  checkEndpoint(s.mihomoUrl, s.allowHttp);
   const url = `${s.mihomoUrl.replace(/\/+$/, "")}/connections`;
   let res;
   try {
     res = await fetch(url, {
       headers: { Authorization: `Bearer ${s.mihomoSecret}` },
-      signal: AbortSignal.timeout(MIHOMO_TIMEOUT_MS),
+      redirect: "error", credentials: "omit", signal: AbortSignal.timeout(MIHOMO_TIMEOUT_MS),
     });
   } catch {
     throw new RouterError(`API Mihomo недоступен (${url})`);

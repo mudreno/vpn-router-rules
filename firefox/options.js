@@ -11,12 +11,18 @@ function readForm() {
   for (const f of FIELDS) s[f] = $(f).value.trim();
   for (const f of ["routerUrl", "mihomoUrl"]) {
     s[f] = s[f].replace(/\/+$/, "");
-    if (s[f] && !/^https?:\/\//.test(s[f])) s[f] = `http://${s[f]}`;
+    if (s[f] && !/^https?:\/\//.test(s[f])) s[f] = `https://${s[f]}`;
   }
+  s.allowHttp = $('allowHttp').checked;
+  s.remember = $('remember').checked;
+  checkEndpoint(s.routerUrl, s.allowHttp);
+  if (s.mihomoUrl || s.mihomoSecret) checkEndpoint(s.mihomoUrl, s.allowHttp);
   return s;
 }
 
 function fillForm(s) {
+  $('allowHttp').checked = !!s.allowHttp;
+  $('remember').checked = !!s.remember;
   for (const f of FIELDS) $(f).value = s[f] ?? "";
 }
 
@@ -69,4 +75,10 @@ $("test").onclick = () =>
     status(msg, ok ? "ok" : "err");
   });
 
+for (const field of ['routerUrl', 'mihomoUrl']) {
+  $(field).oninput = () => {
+    $('allowHttp').checked = false;
+    $(field === 'routerUrl' ? 'password' : 'mihomoSecret').value = '';
+  };
+}
 loadSettings().then(fillForm);

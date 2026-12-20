@@ -182,6 +182,8 @@ if [ -n "$PW" ]; then
 else
 	echo "Пользователь browser-vpn уже был — пароль не менялся (новый: RESET_PASSWORD=1 sh $0 $GROUP)."
 fi
+if [ "${SHOW_MIHOMO_SECRET:-0}" = 1 ]; then
 SECRET=$(yq -r '.secret // ""' "$PROFILE")
 [ -n "$SECRET" ] && echo "Секрет API Mihomo (поле «Секрет» в расширении, необязательно): $SECRET"
+fi
 exit 0

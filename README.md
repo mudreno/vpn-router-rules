@@ -6,7 +6,7 @@
 
 ![VPN Router Rules](docs/cover.svg)
 
-**2.4.0 · Предварительная сборка** | [Релизы](https://github.com/mudreno/vpn-router-rules/releases) | [GPL-3.0-or-later](NOTICE)
+**2.4.0** | [Скачать](https://github.com/mudreno/vpn-router-rules/releases/tag/v2.4.0) | [GPL-3.0-or-later](NOTICE)
 
 В версии 2.4.0 расширение по умолчанию использует HTTPS. Для HTTP нужно отдельное разрешение. При первой настройке пароль и секрет действуют до конца сеанса браузера. После обновления проверьте прежние настройки хранения.
 

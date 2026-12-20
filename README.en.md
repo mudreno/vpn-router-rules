@@ -6,7 +6,7 @@ Browser extensions for Chrome and Firefox let you add domains from the open page
 
 ![VPN Router Rules](docs/cover.svg)
 
-**2.4.0 · Preview** | [Releases](https://github.com/mudreno/vpn-router-rules/releases) | [GPL-3.0-or-later](NOTICE)
+**2.4.0** | [Download](https://github.com/mudreno/vpn-router-rules/releases/tag/v2.4.0) | [GPL-3.0-or-later](NOTICE)
 
 HTTPS is the default. HTTP requires explicit permission. New installations keep credentials in session storage by default. Review saved credentials after upgrading.
 

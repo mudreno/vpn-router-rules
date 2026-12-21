@@ -1,0 +1,17 @@
+{
+  "categories": ["other"],
+  "summary": {
+    "en-US": "Manage site and CDN routing rules on your own OpenWrt router with Nikki (Mihomo). This extension does not provide a VPN service.",
+    "ru": "Управляйте правилами для сайтов и CDN на своём роутере OpenWrt с Nikki (Mihomo). Расширение не предоставляет VPN-сервис."
+  },
+  "description": {
+    "en-US": "Add the current site and selected dependencies to your router's domain list. Search and remove entries while keeping shared dependencies. Requires a configured OpenWrt router and the router helper from the project. The interface is in Russian. All-sites access is used to identify domains requested by tabs and communicate with the configured router. No developer telemetry. Use HTTPS to protect router credentials.\nSetup and privacy: https://github.com/mudreno/vpn-router-rules",
+    "ru": "Добавляйте текущий сайт и выбранные зависимости в список доменов на роутере. Находите и удаляйте сайты, сохраняя общие зависимости. Нужен настроенный роутер OpenWrt с серверной частью из проекта. Доступ ко всем сайтам нужен, чтобы определять домены запросов вкладок и обращаться к вашему роутеру. Телеметрии нет. Для защиты пароля используйте HTTPS.\nУстановка и конфиденциальность: https://github.com/mudreno/vpn-router-rules"
+  },
+  "version": {
+    "custom_license": {
+      "name": {"en-US": "GNU General Public License v3.0 or later"},
+      "text": {"en-US": "VPN Router Rules is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed without any warranty. SPDX-License-Identifier: GPL-3.0-or-later. Full terms: https://www.gnu.org/licenses/gpl-3.0.txt"}
+    }
+  }
+}

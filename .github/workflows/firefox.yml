@@ -1,0 +1,44 @@
+name: Firefox Add-ons
+on:
+  workflow_call:
+    secrets:
+      AMO_JWT_ISSUER:
+        required: true
+      AMO_JWT_SECRET:
+        required: true
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: firefox-amo
+  cancel-in-progress: false
+jobs:
+  submit:
+    if: github.repository == 'mudreno/vpn-router-rules' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require matching published release and unchanged Firefox sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er 'select(.browser_specific_settings.gecko.id == "vpn-router-rules@local") | .version' firefox/manifest.json)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ $GITHUB_REF_TYPE == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          git diff --exit-code "refs/tags/v$version" HEAD -- firefox
+          gh release view "v$version" --json isDraft,isPrerelease,assets | jq -e --arg file "vpn-router-rules-firefox-$version.zip" '(.isDraft == false and .isPrerelease == false) and any(.assets[]; .name == $file)'
+      - name: Validate extension
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund web-ext@10.10.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" lint --source-dir firefox
+      - name: Submit to Mozilla for review
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          test -n "$WEB_EXT_API_KEY" && test -n "$WEB_EXT_API_SECRET" || { echo 'Missing AMO credentials'; exit 1; }
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" sign --source-dir firefox --channel listed --amo-metadata .github/amo.json --approval-timeout 0

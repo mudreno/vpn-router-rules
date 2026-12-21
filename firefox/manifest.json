@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VPN Router Rules",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Добавляет домены открытого сайта и его CDN в список nikki (Mihomo) на роутере OpenWrt, который идёт через VPN.",
   "icons": {
     "16": "icons/icon16.png",

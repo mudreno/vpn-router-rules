@@ -83,17 +83,17 @@ function renderCovered() {
     d.textContent = c.text;
     box.append(d);
   }
-  // Запись плагина дублирует категорию или ручное правило nikki — предлагаем убрать.
-  const own = cov.find((c) => c.kind === "list");
-  if (own && cov.some((c) => c.kind !== "list")) {
-    const d = document.createElement("div");
-    const btn = document.createElement("button");
-    btn.className = "link";
-    btn.textContent = `убрать дубль ${own.entry} из списка плагина`;
-    btn.onclick = () => save({ remove: [own.entry] }, `${own.entry} убран: сайт и так идёт через VPN`);
-    d.append(btn);
-    box.append(d);
+  for (const entry of list.filter(e => pageHost && entryCovers(e, pageHost))) {
+    const btn = document.createElement('button');
+    const refs = owners(groups, entry);
+    btn.disabled = refs.length > 0 || !router;
+    btn.textContent = refs.length ? `Зависимость: ${refs.join(', ')}` : `Убрать из списка VPN: ${entry}`;
+    btn.onclick = () => review(entry, true);
+    box.append(btn);
   }
+  const hint = document.createElement('div');
+  hint.textContent = cov.some(c => c.kind !== 'list') ? 'Удаление домена не отключит GeoSite и правила Nikki.' : 'Изменения действуют на всех устройствах роутера.';
+  box.append(hint);
 }
 
 // Какую категорию рекомендовать:
@@ -115,14 +115,17 @@ function renderHosts(ul, items, { siteCovered = false, preferGeo = false } = {})
     const covered = coveredBy(list, it.host);
     const tracker = TRACKERS.test(it.host);
     let extra;
-    if (covered) extra = badge(covered === it.entry ? "в списке" : `через ${covered}`, "vpn");
+    const linkable = covered === it.entry && items === candidates.cdn && owners(groups, covered).length > 0 &&
+      !owners(groups, covered).some(root => pageHost && entryCovers(root, pageHost));
+    if (linkable) extra = badge('связать с сайтом', 'vpn', 'Сохранить зависимость для этого сайта');
+    else if (covered) extra = badge(covered === it.entry ? "в списке" : `через ${covered}`, "vpn");
     else if (siteCovered) extra = badge("уже через VPN", "vpn");
     else extra = routeBadge(it.host);
     row(ul, {
       value: it.entry,
       label: it.entry,
       checked: !covered && !siteCovered && !preferGeo && !tracker && it.preselect,
-      disabled: !!covered,
+      disabled: !!covered && !linkable,
       failed: !!it.err,
       title: it.err,
       extra: [tracker ? badge("реклама/аналитика", "direct", "Скорее всего, режет AdGuard или адблок, а не РКН") : null, extra],
@@ -158,14 +161,33 @@ function renderSaved() {
   $("count").textContent = all.length;
   const ul = $("list");
   ul.replaceChildren();
+  const query = $('search').value.trim().toLowerCase();
   for (const e of all) {
-    const li = document.createElement("li");
-    const span = document.createElement("span");
+    const children = [...(groups.get(e) || [])];
+    const refs = owners(groups,e);
+    if (refs.length && !groups.has(e)) continue;
+    if (![e,...children].some(v => v.toLowerCase().includes(query))) continue;
+    const li = document.createElement('li');
+    const span = document.createElement('span');
     span.textContent = e;
-    const del = document.createElement("button");
-    del.textContent = "✕";
-    del.title = "Убрать из VPN";
-    del.onclick = () => save({ remove: [e] }, `${e} убран из VPN`);
+    if (children.length) {
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = `Зависимости (${children.length})`;
+      details.append(summary);
+      details.open = !!query;
+      for (const child of children) {
+        const line = document.createElement('div');
+        line.textContent = child + (owners(groups,child).length > 1 ? ' · общая' : '');
+        details.append(line);
+      }
+      span.append(details);
+    }
+    const del = document.createElement('button');
+    del.textContent = '✕';
+    del.title = `Убрать ${e}`;
+    del.disabled = !router || !!refs.length;
+    del.onclick = () => review(e, !!pageHost && entryCovers(e,pageHost));
     li.append(span, del);
     ul.append(li);
   }
@@ -202,20 +224,70 @@ function updateButton() {
   $("add").textContent = n ? `Добавить выбранные (${n})` : "Добавить выбранные";
 }
 
-// add — новые записи (домены и GEOSITE,…), remove — записи для удаления.
-async function save({ add = [], remove = [] }, okText) {
-  const isGeo = (e) => e.startsWith("GEOSITE,");
+let raw = '', rawGeo = '', groups = new Map(), busy = false, undo = null;
+const readRaw = async path => (await router.rpc('file','read',{path}))?.data ?? '';
+function review(entry, current) {
+  if (!router || busy || owners(groups,entry).length) return;
+  const category = geoList.includes(entry);
+  const plan = planRemoval(raw,entry,current ? candidates.cdn.map(it => it.entry) : []);
+  const erase = deps => save({remove:[entry,...deps]}, `Удалено правил: ${1+deps.length}. Другие правила могут сохранять VPN.`);
+  if (current && !category && !plan.unique.length && !plan.unknown.length && !plan.shared.length && !coverage().some(c=>c.kind !== 'list')) return erase([]);
+  $('target').textContent = `Убрать ${entry}?`;
+  $('warning').textContent = category ? 'Категория отключится для всех её сайтов на всех устройствах.' : 'Для всех устройств роутера. Другие правила и категории останутся.';
+  const area = $('choices');
+  area.replaceChildren();
+  const inputs = [];
+  const refresh = () => $('confirm').textContent = `Удалить правил: ${1+inputs.filter(c=>c.checked).length}`;
+  for (const [kind,title] of [['unique','Добавлены вместе с сайтом'],['unknown','История неизвестна. Выберите вручную'],['shared','Оставим: связаны с другими правилами']]) {
+    if (!plan[kind].length) continue;
+    const h = document.createElement('h2'); h.textContent = title; area.append(h);
+    for (const dep of plan[kind]) {
+      const lab = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = kind === 'unique'; cb.disabled = kind === 'shared';
+      cb.value = dep; cb.onchange = refresh; inputs.push(cb);
+      lab.append(cb,dep); area.append(lab);
+    }
+  }
+  refresh();
+  $('cancel').onclick = () => $('review').close();
+  $('confirm').onclick = () => { $('review').close(); erase(inputs.filter(c=>c.checked && !c.disabled).map(c=>c.value)); };
+  $('review').showModal();
+}
+async function save({ add = [], remove = [], restore = null }, okText) {
+  if (busy || !router) return;
+  busy = true;
+  const before = {raw,rawGeo};
+  const root = candidates.site.find(it=>add.includes(it.entry))?.entry || (pageHost && coveredBy(list,pageHost));
+  const site = root && !owners(groups,root).length ? root : null;
+  const deps = candidates.cdn.filter(it=>add.includes(it.entry)).map(it=>it.entry);
   const drop = new Set(remove);
-  const nextList = [...list.filter((e) => !drop.has(e)), ...add.filter((e) => !isGeo(e) && !list.includes(e))];
-  const nextGeo = [...geoList.filter((e) => !drop.has(e)), ...add.filter((e) => isGeo(e) && !geoList.includes(e))];
-  $("add").disabled = true;
-  status("Сохраняю на роутере…");
+  const nextList = [...new Set([...list,...add.filter(e=>!e.startsWith('GEOSITE,'))])].filter(e=>!drop.has(e));
+  const nextGeo = [...new Set([...geoList,...add.filter(e=>e.startsWith('GEOSITE,'))])].filter(e=>!drop.has(e));
+  const next = restore ? restore.raw : (add.some(e=>!e.startsWith('GEOSITE,')) || remove.some(e=>list.includes(e)) ? serializeRules(raw,nextList,site,deps) : raw);
+  const geoLines = [...parseRules(rawGeo).notes,...nextGeo];
+  const nextG = restore ? restore.rawGeo : (nextGeo.join('\n') === geoList.join('\n') ? rawGeo : geoLines.length ? geoLines.join('\n')+'\n' : '');
+  $('add').disabled = true;
+  status('Сохраняю на роутере…');
   try {
-    // сначала категории, потом чистим домены — чтобы сайт ни на миг не выпал из VPN
-    if (nextGeo.join() !== geoList.join()) await router.writeList(nextGeo, router.s.geoPath);
-    geoList = nextGeo;
-    if (nextList.join() !== list.join()) await router.writeList(nextList);
-    list = nextList;
+    const {listPath,geoPath} = router.s;
+    const check = async (path,expected) => {
+      if (await readRaw(path) !== expected) throw new Error('Список изменился. Откройте расширение заново.');
+    };
+    await Promise.all([check(listPath,raw),check(geoPath,rawGeo)]);
+    for (const [path,old,data] of [[geoPath,rawGeo,nextG],[listPath,raw,next]]) {
+      if (old === data) continue;
+      await check(path,old);
+      await router.rpc('file','write',{path,data});
+      await check(path,data);
+    }
+    raw = next; rawGeo = nextG;
+    list = parseRules(raw).entries; groups = parseRules(raw).links;
+    geoList = parseRules(rawGeo).entries;
+    undo = remove.length && !add.length ? before : null;
+    $('undo').hidden = !undo;
+    $('undo').onclick = () => undo && save({restore:undo},'Правила восстановлены');
+    window.scrollTo(0,0);
     for (const c of allCats()) {
       if (geoList.includes(`GEOSITE,${c.name}`)) c.rule = "browser-vpn-geo";
       else if (c.rule === "browser-vpn-geo") c.rule = null;
@@ -224,8 +296,9 @@ async function save({ add = [], remove = [] }, okText) {
     await api.storage.local.set({ cachedList: list }); // фон перекрасит иконку
     status(okText, "ok");
   } catch (e) {
-    status(e.message, "err");
-  }
+    router = null; $('undo').hidden = true;
+    status(e.message + ' Проверьте состояние списков перед повтором.', 'err');
+  } finally { busy = false; }
   render();
 }
 
@@ -308,11 +381,14 @@ async function init() {
   if (!$("status").textContent) status("Подключаюсь к роутеру…");
   try {
     await router.login();
-    [list, geoList, routes] = await Promise.all([
-      router.readList(),
-      router.readList(s.geoPath),
+    [raw, rawGeo, routes] = await Promise.all([
+      readRaw(s.listPath),
+      readRaw(s.geoPath),
       mihomoRoutes(s).catch(() => new Map()),
     ]);
+    list = parseRules(raw).entries; groups = parseRules(raw).links;
+    geoList = parseRules(rawGeo).entries;
+    $('search').oninput = renderSaved;
     await api.storage.local.set({ cachedList: list });
     if ($("status").textContent === "Подключаюсь к роутеру…") status("");
   } catch (e) {
@@ -332,7 +408,11 @@ async function init() {
     // категории забирают с собой записи списка, которые они покрывают
     const remove = allCats()
       .filter((c) => add.includes(`GEOSITE,${c.name}`))
-      .flatMap((c) => c.replaces);
+      .flatMap((c) => c.replaces).filter(e=>!groups.has(e) && !owners(groups,e).length);
+    const root = candidates.site.find(it=>add.includes(it.entry))?.entry || (pageHost && coveredBy(list,pageHost));
+    if (add.some(e=>owners(groups,e).length) && (!root || owners(groups,root).length)) {
+      status('Для связи выберите доменное правило сайта.', 'err'); return;
+    }
     const msg = `Добавлено через VPN: ${add.join(", ")}` + (remove.length ? `; убраны лишние: ${remove.join(", ")}` : "");
     save({ add, remove }, msg);
   };

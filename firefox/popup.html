@@ -8,6 +8,12 @@
   <h1>Через VPN</h1>
 
   <div id="status" class="status"></div>
+  <button id="undo" hidden>Отменить удаление</button>
+  <dialog id="review">
+    <h2 id="target"></h2><p id="warning"></p>
+    <div id="choices"></div>
+    <div class="row"><button id="cancel">Отмена</button><button id="confirm">Удалить</button></div>
+  </dialog>
   <div id="covered" class="covered" hidden></div>
 
   <section id="site-block" hidden>
@@ -35,12 +41,14 @@
 
   <details id="list-block">
     <summary>Список на роутере (<span id="count">…</span>)</summary>
+    <input type="search" id="search" placeholder="Найти сайт или зависимость" aria-label="Поиск правил">
     <ul id="list" class="saved"></ul>
   </details>
 
   <footer><a href="#" id="open-options">Настройки</a></footer>
 
   <script src="lib/router.js"></script>
+  <script src="lib/groups.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

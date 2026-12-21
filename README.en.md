@@ -6,7 +6,9 @@ Browser extensions for Chrome and Firefox let you add domains from the open page
 
 ![VPN Router Rules](docs/cover.svg)
 
-**2.4.0** | [Download](https://github.com/mudreno/vpn-router-rules/releases/tag/v2.4.0) | [GPL-3.0-or-later](NOTICE)
+**2.5.0** | [Download](https://github.com/mudreno/vpn-router-rules/releases/tag/v2.5.0) | [GPL-3.0-or-later](NOTICE)
+
+Version 2.5.0 stores associations between a site and the hosts added for it in comments in the router's list. When removing a site, the extension can remove its unique dependencies while keeping shared ones. See the [guide](ИНСТРУКЦИЯ.md). Older entries without associations remain manual-removal candidates. Update every extension/browser profile used to edit the list: writing the list from an older version removes association comments.
 
 HTTPS is the default. HTTP requires explicit permission. New installations keep credentials in session storage by default. Review saved credentials after upgrading.
 

@@ -8,6 +8,8 @@
 
 Расширение обращается к роутеру через ubus и может обращаться к API Mihomo. Маршрутизация, обработка логов и сетевой мониторинг зависят также от настроек браузера, роутера, ОС и установленного ПО. По одним исходникам нельзя подтвердить, что никакие данные нигде не журналируются или не передаются.
 
+В версии 2.5.0 расширение может записывать в комментарии `#` файла списка `browser-vpn.txt` явные связи между записью сайта и связанными хостами. Эти комментарии нужны для управления зависимостями при удалении сайта; они не содержат историю посещений или полный URL страницы. Другие расширения или инструменты, которые перезаписывают файл и не сохраняют комментарии, могут удалить эти связи.
+
 ## HTTP и пароль
 
 В 2.4.0 HTTP требует явного разрешения. В этом режиме данные могут перехватить. При первой настройке пароль и секрет сохраняются в `storage.session`. Если включить хранение в профиле, расширение использует `storage.local`. После обновления с 2.3.2 старые значения сохраняются, пока вы не отключите хранение в профиле и не нажмёте «Сохранить». Режим сеанса не исключает копирования данных браузером или ОС.
@@ -29,6 +31,8 @@
 The extensions request broad permissions to access pages and collect related hosts. Settings include the router address, username, password and, if configured, the Mihomo API address and secret. Current code stores settings via `storage.local`; this document does not treat that as guaranteed encryption or protection from local users.
 
 The extension communicates with the router through ubus and may communicate with the Mihomo API. Routing, logging and network monitoring also depend on browser, router, operating system and installed software settings. Source inspection alone cannot confirm that no data is logged or transmitted anywhere.
+
+In version 2.5.0, the extension may write explicit associations between a site entry and related hosts as `#` comments in `browser-vpn.txt`. These comments support dependency handling when removing a site; they do not contain browsing history or the full page URL. Other extensions or tools that rewrite the file without preserving comments may remove these associations.
 
 ### HTTP and password handling
 

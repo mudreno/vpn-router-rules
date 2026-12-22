@@ -1,0 +1,53 @@
+name: Firefox self-distribution
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Unlisted build number (1-9999)
+        required: true
+        default: '1'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: firefox-amo
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.repository == 'mudreno/vpn-router-rules' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare a numbered copy of the tagged extension
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          [[ $REVISION =~ ^[1-9][0-9]{0,3}$ ]]
+          version=$(node -p 'require("./firefox/manifest.json").version')
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git diff --exit-code "refs/tags/v$version" HEAD -- firefox
+          cp -R firefox "$RUNNER_TEMP/extension"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = process.env.RUNNER_TEMP + '/extension/manifest.json';
+          const manifest = JSON.parse(fs.readFileSync(path, 'utf8'));
+          if (manifest.browser_specific_settings.gecko.id !== 'vpn-router-rules@local') throw Error('Unexpected ID');
+          manifest.version += '.' + process.env.REVISION;
+          console.log('Self-distribution:', manifest.version);
+          fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+      - name: Validate
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund web-ext@10.10.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" lint -s "$RUNNER_TEMP/extension"
+      - name: Submit only to the self-distribution channel (download from Developer Hub)
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          test -n "$WEB_EXT_API_KEY" && test -n "$WEB_EXT_API_SECRET" || exit 1
+          "$RUNNER_TEMP/tools/node_modules/.bin/web-ext" sign -s "$RUNNER_TEMP/extension" --channel unlisted --approval-timeout 0
